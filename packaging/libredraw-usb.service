@@ -1,0 +1,22 @@
+[Unit]
+Description=LibreDraw USB PC-mode selection for supported tablets
+ConditionPathExists=/sys/module/usbcore/parameters/quirks
+After=systemd-modules-load.service
+Before=graphical.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=libredraw-usb
+RuntimeDirectoryMode=0700
+ExecStart=/usr/lib/libredraw/usb-mode
+ExecStop=/usr/lib/libredraw/usb-mode restore
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

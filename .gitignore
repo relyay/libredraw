@@ -1,0 +1,12 @@
+/target
+/packaging/src
+/packaging/pkg
+/dist
+*.pkg.tar.*
+/packaging/.PKGBUILD.*
+*.deb
+*.rpm
+*.log
+.env
+.env.*
+!.env.example

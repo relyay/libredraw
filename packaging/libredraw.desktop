@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=LibreDraw
+Comment=Graphics tablet settings
+Exec=/usr/bin/libredraw
+Icon=libredraw
+Terminal=false
+Categories=Graphics;

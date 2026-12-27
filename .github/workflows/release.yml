@@ -1,0 +1,99 @@
+name: Linux release
+
+on:
+  push:
+    tags: ['**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    if: github.event.deleted == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [arch, debian, fedora]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build Arch package and run tests
+        if: matrix.package == 'arch'
+        run: |
+          mkdir -p dist
+          docker run --rm -v "$PWD:/source:ro" -v "$PWD/dist:/out" archlinux:base bash -euc '
+            pacman -Syu --noconfirm --needed base-devel rust pacman-contrib
+            useradd -m builder
+            cp -a /source/. /home/builder/project
+            cd /home/builder/project
+            startdir="$PWD/packaging"
+            source packaging/PKGBUILD
+            pacman -S --noconfirm --needed "${depends[@]}"
+            chown -R builder:builder .
+            runuser -u builder -- make arch
+            cp dist/*.pkg.tar.zst /out/
+          '
+
+      - name: Build Debian package
+        if: matrix.package == 'debian'
+        run: |
+          mkdir -p dist
+          docker run --rm -v "$PWD:/source:ro" -v "$PWD/dist:/out" rust:1-bookworm bash -euc '
+            cp -a /source/. /build
+            cd /build
+            make debian
+            cp dist/*.deb /out/
+          '
+
+      - name: Build Fedora package
+        if: matrix.package == 'fedora'
+        run: |
+          mkdir -p dist
+          docker run --rm -v "$PWD:/source:ro" -v "$PWD/dist:/out" fedora:latest bash -euc '
+            dnf install -y cargo rust gcc make binutils rpm-build
+            cp -a /source/. /build
+            cd /build
+            make fedora
+            cp dist/*.rpm /out/
+          '
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.package }}
+          path: dist/libredraw*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish all three packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        working-directory: dist
+        run: |
+          files=(libredraw*.pkg.tar.zst libredraw*.deb libredraw*.rpm)
+          sha256sum "${files[@]}" > SHA256SUMS
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" SHA256SUMS --clobber
+          else
+            gh release create "$TAG" --verify-tag --title "LibreDraw $TAG" \
+              --generate-notes "${files[@]}" SHA256SUMS
+          fi

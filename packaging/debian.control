@@ -1,0 +1,9 @@
+Package: libredraw
+Version: @VERSION@
+Architecture: amd64
+Section: utils
+Priority: optional
+Maintainer: LibreDraw contributors
+Depends: libc6 (>= @GLIBC@), libgcc-s1, systemd, udev, libgl1, libegl1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-cursor0, libwayland-egl1, libx11-6, libxcursor1, libxi6, libxrandr2
+Description: USB tablet driver and interactive settings
+ Linux driver and graphical configuration tool for Parblo graphics tablets.

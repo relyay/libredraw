@@ -1,0 +1,13 @@
+[Unit]
+Description=LibreDraw USB tablet driver
+ConditionUser=!root
+
+[Service]
+ExecStart=/usr/bin/libredraw --daemon
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,55 @@
+pkgname=libredraw
+pkgver=0.1.0
+pkgrel=1
+install=libredraw.install
+pkgdesc='USB tablet driver and interactive settings'
+arch=('x86_64')
+license=('MIT')
+depends=('glibc' 'gcc-libs' 'systemd' 'libglvnd' 'libxkbcommon' 'wayland' 'libx11' 'libxcursor' 'libxi' 'libxrandr')
+makedepends=('cargo')
+options=('!debug' '!lto')
+# The root Makefile prepares a deterministic snapshot of the Rust sources.
+SRCDEST="$startdir/../target/packaging"
+source=(libredraw-sources.tar libredraw.service libredraw.desktop libredraw.svg libredraw.png 70-libredraw.rules libredraw-usb.service)
+sha256sums=('8d5777f6353d4d6d938c8dd018c700341b5e742e2e6104e38dedf58cc34160c4'
+            '2a2aa1a11905d225c4019140f49dcb4696ff31ab2e1e5280c0370156b51d4c9f'
+            '397bc88c6c6588d1b459f043390084972f65b5fff4cc1ee3c83d5e81d8a56984'
+            'c12f49dc93b431600b0e248efbead28e27fc8530768c52c38d7b0028fc1cf02c'
+            '28392b15bf9ddf0f04594c4f50b2246909dccc33c9a341bed40c3252f698a997'
+            'ec04ff1fa8f7756bc7b34ad5dd7b8aa97bfef4d9d3a54126ac6a6c7d9ff93f8a'
+            '2c77894320f4c69d99c6603d4fa008d72456b81899158233e63a9d9eb57724d9')
+
+prepare() {
+  mkdir -p packaging
+  cp libredraw.png packaging/
+  cargo fetch --locked --target x86_64-unknown-linux-gnu
+}
+build() {
+  rustc --edition 2024 -O src/usb_mode.rs -o usb-mode
+  cargo rustc --release --frozen -- --remap-path-prefix="$srcdir"=.
+}
+check() {
+  rustc --edition 2024 --test src/usb_mode.rs -o usb-mode-tests
+  ./usb-mode-tests
+  cargo test --release --frozen
+}
+package() {
+  install_libredraw "${CARGO_TARGET_DIR:-$srcdir/target}/release/libredraw" usb-mode LICENSE
+}
+
+install_libredraw() {
+  install -Dm644 "$3" "$pkgdir/usr/share/licenses/libredraw/LICENSE"
+  install -Dm755 "$2" "$pkgdir/usr/lib/libredraw/usb-mode"
+  install -Dm644 libredraw-usb.service "$pkgdir/usr/lib/systemd/system/libredraw-usb.service"
+  install -dm755 "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
+  ln -s ../libredraw-usb.service "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/libredraw-usb.service"
+  install -Dm755 "$1" "$pkgdir/usr/bin/libredraw"
+  install -Dm644 libredraw.service "$pkgdir/usr/lib/systemd/user/libredraw.service"
+  install -dm755 "$pkgdir/usr/lib/systemd/user/default.target.wants"
+  ln -s ../libredraw.service "$pkgdir/usr/lib/systemd/user/default.target.wants/libredraw.service"
+  local rules="$pkgdir/usr/lib/udev/rules.d/70-libredraw.rules"
+  install -Dm644 70-libredraw.rules "$rules"
+  "$1" --print-profile-rules >> "$rules"
+  install -Dm644 libredraw.desktop "$pkgdir/usr/share/applications/libredraw.desktop"
+  install -Dm644 libredraw.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/libredraw.svg"
+}

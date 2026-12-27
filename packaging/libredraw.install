@@ -1,0 +1,37 @@
+# The packaged wants link handles future logins. Contact running user
+# managers only on a live system, never while populating an offline root.
+_libredraw_sessions() {
+    local action="$1" uid rest
+    [ -d /run/systemd/system ] || return 0
+    systemd-detect-virt --chroot && return 0
+
+    if [ "$action" = stop ]; then
+        systemctl stop libredraw-usb.service
+    else
+        systemctl daemon-reload
+        systemctl restart libredraw-usb.service || echo "LibreDraw: USB PC mode unavailable" >&2
+    fi
+
+    loginctl list-users --no-legend --no-pager | while read -r uid rest; do
+        case "$uid" in ''|0|*[!0-9]*) continue ;; esac
+        [ -S "/run/user/$uid/bus" ] || continue
+        if [ "$action" != stop ]; then
+            [ "$(loginctl show-user "$uid" -p State --value)" = active ] || continue
+            systemctl --user --machine="$uid@.host" daemon-reload || continue
+        fi
+        systemctl --user --machine="$uid@.host" "$action" libredraw.service ||
+            echo "LibreDraw: $action failed for UID $uid" >&2
+    done
+}
+
+post_install() {
+    _libredraw_sessions start
+}
+
+post_upgrade() {
+    _libredraw_sessions restart
+}
+
+pre_remove() {
+    _libredraw_sessions stop
+}
